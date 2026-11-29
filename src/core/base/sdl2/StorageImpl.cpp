@@ -389,7 +389,7 @@ void TJS_INTF_METHOD tTVPFileMedia::GetLocallyAccessibleName(ttstr &name)
 		{
 			bool found = false;
 			bool is_directory = false;
-			while (found == false && (direntp = readdir(dirp)))
+			while (!found && (direntp = readdir(dirp)))
 			{
 				if (!SDL_strcasecmp(nwalker.c_str(), direntp->d_name))
 				{
@@ -412,7 +412,7 @@ void TJS_INTF_METHOD tTVPFileMedia::GetLocallyAccessibleName(ttstr &name)
 			const char* filename = nullptr;
 			bool found = false;
 			bool is_directory = false;
-			while (found == false && (filename = AAssetDir_getNextFileName( android_dr )))
+			while (!found && (filename = AAssetDir_getNextFileName( android_dr )))
 			{
 				if (!SDL_strcasecmp(nwalker.c_str(), filename))
 				{
@@ -634,9 +634,7 @@ bool TVPRemoveFile(const ttstr &name)
 		bool res = 0 == remove(filename.c_str());
 #endif
 		if (res)
-		{
 			Application->SyncSavedata();
-		}
 		return res;
 	} else {
 		return false;
@@ -663,9 +661,7 @@ bool TVPRemoveFolder(const ttstr &name)
 		bool res = 0==rmdir(filename.c_str());
 #endif
 		if (res)
-		{
 			Application->SyncSavedata();
-		}
 		return res;
 	} else {
 		return false;
@@ -739,11 +735,10 @@ bool TVPCheckExistentLocalFile(const ttstr &name)
 		if (asset_manager && filename.length() > 0 && filename[0] == '/')
 		{
 			AAsset* asset = AAssetManager_open( asset_manager, filename.c_str() + 1, AASSET_MODE_UNKNOWN);
-			bool result = !!asset;
-			if ( result )
+			if ( !!asset )
 			{
 				AAsset_close( asset );
-				return result;
+				return true;
 			}
 		}
 #endif
@@ -783,14 +778,11 @@ bool TVPCheckExistentLocalFolder(const ttstr &name)
 #if defined(__ANDROID__)
 		AAssetManager *asset_manager = AndroidAssetManager_Get_AssetManager();
 		// Skip the leading slash.
-		if (asset_manager != NULL && filename.length() > 0 && filename[0] == '/')
+		if (asset_manager && filename.length() > 0 && filename[0] == '/')
 		{
 			AAssetDir* asset = AAssetManager_openDir( asset_manager, filename.c_str() + 1 );
-			bool result = AndroidAssetManager_Check_Directory_Existent(asset_manager, filename.c_str() + 1);
-			if ( result )
-			{
-				return result;
-			}
+			if ( AndroidAssetManager_Check_Directory_Existent(asset_manager, filename.c_str() + 1) )
+				return true;
 		}
 #endif
 	}
@@ -1452,70 +1444,58 @@ static void TVPInitPluginSearchPathOptions()
 //---------------------------------------------------------------------------
 static void TVPLocatePlugin(const ttstr &aname, ttstr &fpname, ttstr &flname)
 {
-	if (TJS_strstr(TJS_W(":"), aname.c_str()) != NULL)
+	if (TJS_strstr(TJS_W(":"), aname.c_str()))
 	{
 		// Absolute path; use this path only
 		ttstr place(TVPGetPlacedPath(aname));
 		if (!place.IsEmpty())
-		{
 			fpname = place;
+		return;
+	}
+	// Relative path; try various ways to find the plugin
+	tjs_string cur_name = TVPExtractStorageName(aname).c_str();
+#ifdef _WIN32
+	ttstr place(TVPGetPlacedPath(cur_name));
+	if (!place.IsEmpty())
+		fpname = place;
+#endif
+	if (fpname.GetLen())
+		return;
+#ifndef _WIN32
+	{
+		tjs_int len = cur_name.length();
+		if (len > 4 && cur_name[len - 1] == TJS_W('l') && cur_name[len - 2] == TJS_W('l') && cur_name[len - 3] == TJS_W('d') && cur_name[len - 4] == TJS_W('.'))
+		{
+			tjs_string extso = ChangeFileExt(cur_name, TJS_W("so"));
+			cur_name = extso;
 		}
 	}
-	else
+#endif
+	TVPInitPluginSearchPathOptions();
+	tjs_string searchpath = TVPPluginSearchPath;
+	if (searchpath.empty())
+		return;
+	size_t searchpath_pos = 0;
+	tjs_string searchpath_single;
+	tjs_string colon = TJS_W(":");
+	while (true)
 	{
-		// Relative path; try various ways to find the plugin
-		tjs_string cur_name = TVPExtractStorageName(aname).c_str();
-#ifdef _WIN32
-		ttstr place(TVPGetPlacedPath(cur_name));
-		if (!place.IsEmpty())
+		searchpath_pos = searchpath.find(colon);
+		searchpath_single = (searchpath_pos == tjs_string::npos) ? searchpath : searchpath.substr(0, searchpath_pos);
 		{
-			fpname = place;
-		}
-#endif
-		if (fpname.GetLen() == 0)
-		{
-#ifndef _WIN32
+			if (searchpath_single.empty())
+				searchpath_single = TJS_W(".");
+			searchpath_single = IncludeTrailingSlash(searchpath_single);
+			searchpath_single += cur_name;
+			if (TVPCheckExistentLocalFile(searchpath_single))
 			{
-				tjs_int len = cur_name.length();
-				if (len > 4 && cur_name[len - 1] == TJS_W('l') && cur_name[len - 2] == TJS_W('l') && cur_name[len - 3] == TJS_W('d') && cur_name[len - 4] == TJS_W('.'))
-				{
-					tjs_string extso = ChangeFileExt(cur_name, TJS_W("so"));
-					cur_name = extso;
-				}
-			}
-#endif
-			TVPInitPluginSearchPathOptions();
-			tjs_string searchpath = TVPPluginSearchPath;
-			if (!searchpath.empty())
-			{
-				size_t searchpath_pos = 0;
-				tjs_string searchpath_single;
-				tjs_string colon = TJS_W(":");
-				while (true)
-				{
-					searchpath_pos = searchpath.find(colon);
-					searchpath_single = (searchpath_pos == tjs_string::npos) ? searchpath : searchpath.substr(0, searchpath_pos);
-					{
-						if (searchpath_single.empty())
-						{
-							searchpath_single = TJS_W(".");
-						}
-						searchpath_single = IncludeTrailingSlash(searchpath_single);
-						searchpath_single += cur_name;
-						if (TVPCheckExistentLocalFile(searchpath_single))
-						{
-							flname = searchpath_single;
-							break;
-						}
-					}
-					if (searchpath_pos == tjs_string::npos)
-					{
-						break;
-					}
-					searchpath.erase(0, searchpath_pos + colon.length());
-				}
+				flname = searchpath_single;
+				break;
 			}
 		}
+		if (searchpath_pos == tjs_string::npos)
+			break;
+		searchpath.erase(0, searchpath_pos + colon.length());
 	}
 }
 //---------------------------------------------------------------------------

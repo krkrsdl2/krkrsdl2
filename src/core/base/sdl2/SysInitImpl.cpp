@@ -1379,7 +1379,7 @@ void TVPBeforeSystemInit()
 		size_t size = 512;
 		char *buf = (char *)SDL_malloc(size);
 		char *dir = getcwd(buf, size);
-		while (dir == nullptr && buf != nullptr && errno == ERANGE)
+		while (!dir && buf && errno == ERANGE)
 		{
 			size *= 2;
 			buf = (char *)SDL_realloc(buf, size);
