@@ -780,7 +780,6 @@ bool TVPCheckExistentLocalFolder(const ttstr &name)
 		// Skip the leading slash.
 		if (asset_manager && filename.length() > 0 && filename[0] == '/')
 		{
-			AAssetDir* asset = AAssetManager_openDir( asset_manager, filename.c_str() + 1 );
 			if ( AndroidAssetManager_Check_Directory_Existent(asset_manager, filename.c_str() + 1) )
 				return true;
 		}
