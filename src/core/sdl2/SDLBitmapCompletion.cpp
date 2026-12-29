@@ -77,7 +77,14 @@ void TVPSDLBitmapCompletion::NotifyBitmapCompleted(iTVPLayerManager * manager,
 		tTVPRect r;
 		r.set_offsets(x, y);
 		r.set_size(cliprect.get_width(), cliprect.get_height());
-		update_rect.do_union(r);
+		if (update_rect.is_empty())
+		{
+			update_rect = r;
+		}
+		else
+		{
+			update_rect.do_union(r);
+		}
 	}
 
 }

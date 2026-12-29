@@ -1690,6 +1690,33 @@ void TVPWindowWindow::TickBeat()
 			rect.y = this->bitmapCompletion->update_rect.top;
 			rect.w = this->bitmapCompletion->update_rect.get_width();
 			rect.h = this->bitmapCompletion->update_rect.get_height();
+
+			if (this->bitmapCompletion->update_rect.is_empty() || rect.w <= 0 || rect.h <= 0)
+			{
+				this->needsGraphicUpdate = false;
+				return;
+			}
+
+			if (this->surface)
+			{
+				if (rect.x < 0) { rect.w += rect.x; rect.x = 0; }
+				if (rect.y < 0) { rect.h += rect.y; rect.y = 0; }
+				if (rect.x >= this->surface->w || rect.y >= this->surface->h || rect.w <= 0 || rect.h <= 0)
+				{
+					this->bitmapCompletion->update_rect.clear();
+					this->needsGraphicUpdate = false;
+					return;
+				}
+				if ((rect.x + rect.w) > this->surface->w)
+				{
+					rect.w = this->surface->w - rect.x;
+				}
+				if ((rect.y + rect.h) > this->surface->h)
+				{
+					rect.h = this->surface->h - rect.y;
+				}
+			}
+
 			if (this->renderer)
 			{
 #if defined(KRKRSDL2_ENABLE_ZOOM) || defined(KRKRSDL2_RENDERER_FULL_UPDATES)
@@ -1709,15 +1736,11 @@ void TVPWindowWindow::TickBeat()
 				{
 					if (this->surface)
 					{
-						if ((rect.w + rect.x) > this->surface->w)
-						{
-							rect.w = this->surface->w;
-						}
-						if ((rect.h + rect.y) > this->surface->h)
-						{
-							rect.h = this->surface->h;
-						}
-						SDL_UpdateTexture(this->texture, &rect, this->surface->pixels, this->surface->pitch);
+						const size_t bpp = this->surface->format ? this->surface->format->BytesPerPixel : 4;
+						const tjs_uint8 *src_pixels = static_cast<const tjs_uint8 *>(this->surface->pixels)
+							+ static_cast<size_t>(rect.y) * static_cast<size_t>(this->surface->pitch)
+							+ static_cast<size_t>(rect.x) * bpp;
+						SDL_UpdateTexture(this->texture, &rect, src_pixels, this->surface->pitch);
 					}
 #if defined(KRKRSDL2_ENABLE_ZOOM)
 					SDL_Rect destrect;
@@ -1758,6 +1781,7 @@ void TVPWindowWindow::TickBeat()
 				SDL_UpdateWindowSurfaceRects(this->window, &rect, 1);
 				this->hasDrawn = true;
 			}
+			this->bitmapCompletion->update_rect.clear();
 			this->needsGraphicUpdate = false;
 		}
 	}
