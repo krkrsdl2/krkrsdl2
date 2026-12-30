@@ -955,6 +955,11 @@ void TVPWindowWindow::SetPaintBoxSize(tjs_int w, tjs_int h)
 			TVPThrowExceptionMessage(TJS_W("Cannot create surface: %1"), ttstr(SDL_GetError()));
 		}
 		this->bitmapCompletion->surface = this->surface;
+		// A new texture has no valid pixels outside the first dirty region.
+		tTVPRect &pending = this->bitmapCompletion->update_rect;
+		pending.left = pending.top = 0;
+		pending.right = w;
+		pending.bottom = h;
 	}
 #ifndef KRKRSDL2_ENABLE_ZOOM
 	SDL_Rect cliprect;
@@ -1740,7 +1745,8 @@ void TVPWindowWindow::TickBeat()
 						const tjs_uint8 *src_pixels = static_cast<const tjs_uint8 *>(this->surface->pixels)
 							+ static_cast<size_t>(rect.y) * static_cast<size_t>(this->surface->pitch)
 							+ static_cast<size_t>(rect.x) * bpp;
-						SDL_UpdateTexture(this->texture, &rect, src_pixels, this->surface->pitch);
+						if (SDL_UpdateTexture(this->texture, &rect, src_pixels, this->surface->pitch) < 0)
+							return; // Keep the pending region for the next tick.
 					}
 #if defined(KRKRSDL2_ENABLE_ZOOM)
 					SDL_Rect destrect;
