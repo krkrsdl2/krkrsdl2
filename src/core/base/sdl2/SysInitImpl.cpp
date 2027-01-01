@@ -1043,7 +1043,7 @@ void TVPBeforeSystemInit()
 #elif defined(__vita__)
 		TVPTotalPhysMemory = _newlib_heap_size_user;
 #else
-		TVPTotalPhysMemory = SDL_GetSystemRAM() * 1024 * 1024;
+		TVPTotalPhysMemory = static_cast<tjs_uint64>(SDL_GetSystemRAM()) * 1024ULL * 1024ULL;
 #endif
 #if 0
 		TVPTotalPhysMemory = status.ullTotalPhys;
